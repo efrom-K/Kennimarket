@@ -1,152 +1,166 @@
-# leadgen — прототип сбора холодных лидов на покупку складов (Москва/МО)
+<p align="center">
+  <img src="macos/AppIcon.png" alt="Kennimarket icon" width="112" />
+</p>
 
-Локальный пайплайн: сырые данные из публичных источников -> локальная LLM (через LM Studio)
-классифицирует/структурирует -> SQLite -> CSV-выгрузка.
+<h1 align="center">Kennimarket</h1>
+<p align="center"><strong>AI-assisted commercial real estate research & lead workspace</strong></p>
+<p align="center">Local language models · Human-reviewed matching · Structured market intelligence</p>
 
-## Почему именно эти источники
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img alt="Streamlit" src="https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white" />
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" />
+  <img alt="Local LLM" src="https://img.shields.io/badge/Local%20LLM-LM%20Studio-2A78D6?style=flat-square" />
+  <img alt="macOS" src="https://img.shields.io/badge/Desktop-macOS-111111?style=flat-square&logo=apple&logoColor=white" />
+  <img alt="Prototype" src="https://img.shields.io/badge/Status-Prototype-DAA520?style=flat-square" />
+  <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/License-All%20Rights%20Reserved-555555?style=flat-square" /></a>
+</p>
 
-- **Avito / Cian / list-org.com / rusprofile.ru / zachestnyibiznes.ru — сознательно НЕ используются.**
-  Avito и Cian прямо запрещают автосбор в ToS, а телефон физлица-продавца — персональные данные
-  по 152-ФЗ. list-org.com и rusprofile.ru явно блокируют `/search` в robots.txt (rusprofile
-  дополнительно поимённо блокирует ClaudeBot), zachestnyibiznes.ru стоит за DDoS-Guard.
-- **Telegram (публичные чаты и каналы о коммерческой недвижимости)** — реальный сигнал покупательского
-  намерения ("куплю склад", "ищу клиенту склад на покупку"), собирается через официальный Telegram API.
-  Запросы покупателей пишут в основном в **группах** (чаты брокеров/объявлений), каналы — в основном продавцы и новости.
-- **2GIS Catalog API** — компании сами публикуют телефон, чтобы им звонили; официальный API,
-  а не скрейпинг HTML. Даёт объём (firmographic target-list: опт/логистика/производство в МО),
-  которого не даст точечный intent-сигнал из Telegram.
+<p align="center"><a href="#overview">Overview</a> · <a href="#workflow">Workflow</a> · <a href="#architecture">Architecture</a> · <a href="#benchmarks--validation">Benchmarks</a> · <a href="#getting-started">Getting started</a> · <a href="README.ru.md">Русский</a></p>
 
-## Установка
+---
+
+## Overview
+
+Kennimarket is a local-first prototype for researching demand for commercial property, especially warehouses and industrial premises in Moscow and the Moscow region. It brings permitted market signals, structured requests, a property inventory and human-reviewed follow-up into one workspace.
+
+Rather than sending raw text to a hosted model, the application is designed around a local, OpenAI-compatible LM Studio endpoint. Classification and extraction use the model; matching and the facts used in draft messages are handled by application code. The operator stays responsible for reviewing results and deciding whether to contact anyone.
+
+| Capability | What it does |
+|---|---|
+| Demand classification | Distinguishes relevant purchase requests from unrelated or unsuitable signals. |
+| Structured requests | Extracts stated property requirements, location, area, budget and constraints; missing information remains unknown. |
+| Property matching | Compares a request with the operator's own inventory. |
+| Review workspace | Shows source references, buyer type, status, comments and editable draft text. |
+| Dashboard | Summarizes the current pipeline and source mix. |
+| Inventory | Imports the operator's warehouse catalog from an Excel template. |
+| Export | Generates formatted XLSX with links and a flat CSV alternative. |
+| Local desktop launcher | Opens the same Streamlit UI in a macOS WebKit window using pywebview. |
+
+### Why these data sources?
+
+The prototype includes adapters for the official Telegram API and 2GIS Catalog API. Only permitted public or business-published information should be processed, in accordance with the applicable source's terms and the operator's legal basis. Website scrapers, anti-bot circumvention and automated outreach are not supported goals of this project.
+
+A public source is not permission to collect or disclose personal information without restriction. Disable sources where collection is not authorized. Keep the database, exported records, session files and API credentials private.
+
+## Workflow
+
+1. **Research:** a configured, authorized source yields a market signal.
+2. **Classify:** the local model checks relevance and extracts stated requirements.
+3. **Organize:** SQLite keeps source references and avoids repeated processing.
+4. **Match:** the operator's inventory is compared with the request.
+5. **Review:** the operator inspects the match and any draft before making a decision.
+6. **Export:** authorized business records can be exported for further review.
+
+A draft is not an automatically sent message. Where no suitable listed property is found, the application does not fabricate an offer. Prices and property figures in the draft come from the inventory, not from invented model output.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Authorized source adapters"] --> B["Normalize and filter"]
+    B --> C["Local LLM / LM Studio"]
+    C --> D["Structured request"]
+    D --> E[("SQLite")]
+    F["Property inventory"] --> G["Rule-based match"]
+    E --> G
+    G --> H["Human review"]
+    E --> I["Dashboard / XLSX / CSV"]
+    H --> I
+```
+
+| Layer | Implementation |
+|---|---|
+| Interface | Streamlit, macOS launcher via pywebview / WebKit |
+| Orchestration | Python CLI and background subprocesses |
+| Classification | LM Studio, OpenAI-compatible local API |
+| Storage | SQLite |
+| Source adapters | Telethon and 2GIS Catalog API |
+| Export | openpyxl, Python CSV |
+
+### Project layout
+
+```text
+Kennimarket/
+├── app.py                     # Streamlit workspace
+├── desktop.py                 # macOS WebKit launcher
+├── cli.py                     # CLI and export
+├── Kennimarket.command        # macOS web launcher
+├── leadgen/
+│   ├── config.py              # environment configuration
+│   ├── db.py                  # storage and deduplication
+│   ├── llm.py                 # local model client
+│   ├── pipeline.py            # orchestration
+│   ├── triage.py              # request extraction / property matching
+│   └── sources/               # source adapters
+├── macos/                     # app icon and launcher builder
+├── requirements.txt
+├── .env.example
+└── LICENSE
+```
+
+## Benchmarks & validation
+
+Historical experiment documented by the project: 48 manually labelled messages, Apple M2 with 8 GB RAM. These are small-sample historical results, not an independent benchmark or a guarantee of production accuracy.
+
+| Model / prompt | Reported precision | Recall | Approx. processing time |
+|---|---:|---:|---:|
+| Qwen 2.5 3B Instruct, previous prompt | 0.92 | 0.71 | 3 s/message |
+| Qwen 3 4B Instruct, previous prompt | 0.82 | 1.00 | 6 s/message |
+| **Qwen 3 4B Instruct 2507, revised prompt** | **0.94** | **0.94** | **9 s/message** |
+
+The revised prompt separates purchase intent, object fit and region. The final acceptance decision is made in code. The larger Bonsai 27B experiment did not complete on that 8 GB machine because of memory pressure.
+
+**Validation status:** database initialization, insertion/deduplication, JSON parsing and real local LM Studio calls were reported tested during the original development. The original documentation explicitly did not confirm the live 2GIS response format or Telegram authentication. This documentation refresh does not claim a new end-to-end live test.
+
+## Getting started
+
+This repository is public for viewing. Use and deployment of the original project require permission under [LICENSE](LICENSE). The following describes the existing development setup for authorized operators.
+
+### Prerequisites
+
+- Python 3 and a virtual environment.
+- LM Studio with a downloaded compatible model; the example configuration targets `qwen3-4b-instruct-2507`.
+- Authorized API access for any enabled source.
+- macOS for the bundled desktop launcher; the browser-based interface is provided by Streamlit.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # и заполнить ключи, см. ниже
+cp .env.example .env
 ```
 
-### 1. LM Studio
-Открой LM Studio -> вкладка **Developer / Local Server** -> Start Server (по умолчанию
-`http://localhost:1234`). Модель — `qwen3-4b-instruct-2507` (в `.env` уже проставлена).
-
-Выбрана замером на 48 вручную размеченных сообщениях из реальных чатов (Mac M2, 8 ГБ RAM):
-
-| Модель | Точность | Полнота | Скорость |
-|---|---|---|---|
-| `qwen2.5-3b-instruct` (старый промпт) | 0.92 | 0.71 | 3 с/сообщ. |
-| `qwen3-4b-instruct-2507` (старый промпт) | 0.82 | 1.00 | 6 с/сообщ. |
-| **`qwen3-4b-instruct-2507` (текущий промпт)** | **0.94** | **0.94** | ~9 с/сообщ. |
-| `prism-ml/bonsai-27b` (5.2 ГБ) | — | — | не влезает: своп, 20+ мин без результата |
-
-Промпт задаёт модели три отдельных вопроса (`wants_to_buy`, `object_fits`, `other_region`), решение
-"лид или нет" принимается в коде (`pipeline.is_telegram_lead`) — на прямые вопросы маленькая модель
-отвечает заметно надёжнее, чем через один общий `confidence`. Reasoning-модели (deepseek-r1) и 9B
-на 8 ГБ не годятся: медленно и/или своп. На машине с 16+ ГБ можно пробовать 7–14B — просто поменяй
-`LM_STUDIO_MODEL` (и `LM_STUDIO_BASE_URL`, если LM Studio на другой машине в LAN).
-
-### 2. Telegram API
-Зайди на https://my.telegram.org -> API development tools, создай приложение (номер телефона,
-код из SMS). Впиши `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` в `.env`. При первом запуске команды
-`telegram` попросит интерактивно ввести номер телефона и код — это создаст файл сессии
-(`leadgen_session.session`), дальше логин не требуется.
-
-### 3. 2GIS Catalog API
-Зарегистрируйся на https://dev.2gis.ru/ и получи бесплатный ключ. Впиши в `DGIS_API_KEY`.
-**Важно:** названия полей ответа (`contact_groups`, `rubrics`, `address_name`) в `leadgen/sources/dgis_source.py`
-взяты по документации API — из этого окружения у меня не было доступа к живому 2GIS API, чтобы
-свозить реальный ответ, так что при первом запуске сверь структуру JSON-ответа с кодом (если
-не распарсится телефон — открой `raw_items` в БД и проверь `raw_text`/добавь `print(item)` в цикл).
-
-## Приложение
-
-**Установка на Mac (один раз):** `macos/build_app.sh` — соберёт `Kennimarket.app` и положит в «Программы».
-Дальше запуск из Launchpad / Dock. Веб-версия: двойной клик по `Kennimarket.command` (или `streamlit run app.py`),
-откроется в браузере на http://localhost:8501.
-
-Модель запускается сама: при старте приложения (и веб-версии) LM Studio поднимает сервер и
-загружает `qwen3-4b-instruct-2507` через свой CLI `lms` — открывать LM Studio вручную не нужно,
-нужно только, чтобы она была установлена и модель скачана. Если LM Studio во время сбора выгрузит
-модель, сбор сам загрузит её обратно. В боковой панели есть кнопка «Запустить модель» на всякий случай.
-Вход в Telegram — один раз в терминале: `python3 cli.py telegram --channels mossdelka` (номер + код).
-Состояние модели и Telegram видно внизу боковой панели (зелёная точка — всё ок).
-
-- **Сбор** — «Запустить сбор»: ищет запросы в чатах (по умолчанию только группы, за 90 дней), идёт в фоне,
-  окно можно закрыть. «Найти новые чаты» — пополняет список чатов.
-- **Лиды** — свежие сверху. «Написать» открывает диалог в Telegram, «Сообщение» — исходный пост,
-  статус меняется прямо в карточке, комментарий — в «Детали». Таблица и CSV — для выгрузки.
-- **Обзор** — сколько лидов, откуда, на каком этапе.
-- **Чаты** — галочкой включить/выключить чат, «Добавить чат» по ссылке.
-- **Объекты** — ваши готовые склады на продажу: «Скачать шаблон» (Excel), заполнить, загрузить.
-  Под них подбираются лиды и пишутся первые сообщения.
-- **Настройки** — агентство, имя менеджера, телефон: так вы представляетесь в сообщении.
-
-**Первое сообщение.** Для каждого нового лида модель разбирает запрос (тип, площадь, направления,
-бюджет), код подбирает ваш готовый склад и собирает живой текст: представиться, одна фраза про их
-запрос, объект, предложение презентации и просьба оставить номер, если его нет. Цифры — только из
-базы объектов. Нет подходящего склада — черновика нет (в карточке причина и выбор объекта вручную).
-В карточке: правка текста → «Открыть чат с текстом» (в приложении для Mac текст ещё и в буфере обмена)
-→ отправить в Telegram → «Отправил». Для старых лидов — «Подготовить» на странице «Сбор».
-
-## Запуск (командная строка)
+Configure `LM_STUDIO_BASE_URL` (default local API endpoint) and `LM_STUDIO_MODEL`. Enable only permitted sources and provide their authorized credentials locally. Do not commit `.env` or session files.
 
 ```bash
-source .venv/bin/activate
-
-# Инициализация БД (leadgen.db, путь настраивается в .env)
 python3 cli.py init-db
+streamlit run app.py
+```
 
-# Найти публичные чаты/каналы (поиск Telegram + раскрутка через «похожие каналы») -> channels.txt
-python3 cli.py tg-discover --depth 2
-# Серверный поиск buy-intent по всей истории каждого чата из списка (группы идут первыми)
-python3 cli.py telegram --channels-file channels.txt
-# или точечно: python3 cli.py telegram --channels "kommercheskay,mossdelka"
+The desktop builder is [macos/build_app.sh](macos/build_app.sh); it creates a thin launcher for the project rather than a standalone signed installer. The script replaces an existing Kennimarket app at its destination. Review it before running. The web launcher uses port 8501 by default; the native wrapper uses 8502.
 
-# Сбор компаний-таргетов через 2GIS
-python3 cli.py dgis --pages 10
+### Local workspace commands
 
-# Статистика по собранным лидам
+```bash
+python3 cli.py --help
 python3 cli.py stats
-
-# Выгрузка в CSV
-python3 cli.py export --out leads.xlsx --max-age-days 60
+python3 cli.py export --out leads.xlsx
 ```
 
-Обе команды (`telegram`, `dgis`) идемпотентны и докручиваются: уже виденные `raw_items`
-(по `source`+`source_id`) не обрабатываются повторно, а лиды дедуплицируются по телефону/email/
-telegram-юзернейму/названию компании — можно запускать многократно, добавляя новые каналы/запросы,
-пока `stats` не покажет нужные ~1000 (`TARGET_LEADS` в `.env`).
+Exports may contain confidential records. Use them only for the authorized purpose and keep them outside the public repository.
 
-## Структура
+## Limitations
 
-```
-cli.py                       # точка входа (argparse)
-leadgen/
-  config.py                  # настройки из .env
-  db.py                      # SQLite: raw_items + leads, дедуп
-  llm.py                     # клиент LM Studio (OpenAI-совместимый /v1/chat/completions)
-                              # + устойчивый парсинг JSON из ответа модели
-  pipeline.py                # оркестрация: источник -> LLM-классификация -> запись в БД
-  sources/
-    telegram_source.py       # Telethon: поиск чатов, серверный поиск по истории, regex-префильтр
-    dgis_source.py           # 2GIS Catalog API
-```
+- Prototype rather than a hardened multi-user CRM.
+- AI output can be wrong or incomplete; validate every result.
+- Source API compatibility, permissions and quotas must be verified in the operator's environment.
+- The model requires local compute and memory; performance depends on hardware and model settings.
+- No promise of automatic sending, production uptime, completeness of market coverage or guaranteed conversion.
+- No claim of support for prohibited scraping, anti-bot bypass or collection of private data.
 
-## Что осознанно не сделано (вне рамок прототипа)
+## License & contact
 
-- Обход анти-бот защиты Avito/Cian/zachestnyibiznes.ru.
-- Автоматический сбор телефонов физлиц без правового основания (152-ФЗ).
-- Продакшен-надёжность: ретраи с backoff, ротация прокси, мониторинг, масштабирование очереди.
-- Верификация/санитайзинг телефонов (нормализация в E.164) — сейчас телефон хранится как есть.
+**All rights reserved.** Public visibility does not grant permission to use, reproduce, modify, distribute or deploy the original project beyond rights allowed by applicable law or GitHub's terms. See [LICENSE](LICENSE) for the full notice and third-party rights.
 
-## Что проверено в этой сессии, а что нет
-
-Проверено вживую: инициализация БД, вставка/дедуп лидов, парсинг "грязного" JSON (markdown-обёртка,
-висячая запятая, `<think>`-блок reasoning-моделей); реальные вызовы `LMStudioClient` к настоящему
-LM Studio-серверу на трёх моделях (см. раздел про LM Studio выше) — итоговая связка
-`qwen2.5-3b-instruct` верно классифицировала все тестовые сообщения (покупка/аренда/неявная покупка)
-с корректным извлечением company_name/contact_name/phone/location/area_sqm/budget.
-
-Не проверено вживую (нужна твоя реальная среда): реальный ответ 2GIS Catalog API (сеть до 2gis.ru
-была недоступна из sandbox-окружения, где писался код — при первом запуске сверь структуру JSON-ответа
-с кодом в `dgis_source.py`), Telegram-логин и реальные сообщения из конкретных каналов (нужен
-интерактивный ввод кода из SMS + список реальных каналов, которых у меня нет).
+For licensing or collaboration, contact [efrom-K](https://github.com/efrom-K). For responsible vulnerability reporting, see [SECURITY.md](SECURITY.md).
