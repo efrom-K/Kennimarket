@@ -194,3 +194,22 @@ with lexical matching or the local model; duplicate records are removed and CSV 
 requires explicit review. Qwen receives text from the chosen cards, not browser controls.
 This demo contains no external links, site integrations, browser drivers or network
 navigation. It is not a scraper.
+
+### Information relevance mode and A/B smoke test
+
+For a non-commercial search, choose **Информационный поиск** as the desired side.
+The model evaluates the supplied title and snippet without requiring a buyer/seller role.
+The operator can also choose a transaction side explicitly; a conservative leading-role
+parser distinguishes the actor being sought from the counterparty. Owner-only searches
+require an explicit self-claim rather than a broker's assertion of access to an owner.
+
+Run `python tests/relevance_smoke.py MODEL http://127.0.0.1:1234/v1` for the frozen fixture set.
+It contains 6 short, original paraphrases of official Rust, Python and Linux documentation
+search results collected manually, with their source URLs, and 12 fictional commerce cases.
+On the ASRock RTX 3060, Qwen3.5 9B (Q4_K_M, 4K context):
+the previous classifier (098acd5) classified 0/6 documentation and 12/12 commerce records
+correctly; the revised classifier classified 6/6 and 12/12 correctly. All 18 results
+had evidence excerpts and no false positive matches within this small test.
+Median inference latency was 1.21 s for documentation and 1.15 s for commerce.
+This is a fixed offline relevance test, not a crawler or an estimate of real-world
+search accuracy. URLs are references only; Kennimarket does not retrieve them.

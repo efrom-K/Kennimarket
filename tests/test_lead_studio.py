@@ -85,6 +85,24 @@ class StudioTests(unittest.TestCase):
                               ("Я собственник, сдаю офис","match")]:
             result=rank(records(dict(title="Офис",text=text))[0],"Найти собственников","qwen",completion=mock)
             self.assertEqual(result[0].verdict,expected)
+    def test_role_in_query_is_sought_actor_not_counterparty(self):
+        def answer(task,item,model,base):
+            return dict(criteria_fit="yes",target_side="supply",listing_side="demand",
+                        reason="Арендатор ищет площадь",evidence=item.text)
+        item=records(dict(title="Склад",text="Снимем склад 600 м² под товары"))[0]
+        self.assertEqual(rank(item,"Найди арендаторов для собственника склада","q",completion=answer)[0].verdict,"match")
+    def test_plural_broker_never_owner(self):
+        def answer(task,item,model,base):
+            return dict(criteria_fit="yes",target_side="supply",listing_side="supply",reason="Предложение",evidence=item.text)
+        item=records(dict(title="Склад",text="Мы брокеры, работаем напрямую от собственника"))[0]
+        self.assertEqual(rank(item,"Найти собственников","q",completion=answer)[0].verdict,"no_match")
+        item=records(dict(title="Склад",text="Сдача напрямую от собственника"))[0]
+        self.assertEqual(rank(item,"Найти собственников","q",completion=answer)[0].verdict,"uncertain")
+    def test_information_mode_has_no_transaction_side_requirement(self):
+        def answer(task,item,model,base):
+            return dict(criteria_fit="yes",target_side="unknown",listing_side="unknown",reason="Документация",evidence=item.text)
+        item=records(dict(title="Rust",text="Ownership and borrowing documentation"))[0]
+        self.assertEqual(rank(item,"Find Rust docs","q",completion=answer,side="either")[0].verdict,"match")
     def test_bad_criteria(self):
         with self.assertRaises(ValueError): rank([],"   ")
 

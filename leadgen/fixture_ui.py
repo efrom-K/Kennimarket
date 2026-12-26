@@ -74,8 +74,8 @@ def page_fixture():
     model=os.getenv("STUDIO_MODEL","qwen/qwen3.5-9b") if semantic else None
     side=None
     if semantic:
-        side={"Из запроса":None,"Покупатели / арендаторы":"demand","Продавцы / арендодатели":"supply"}[
-            st.selectbox("Чью сторону ищем?",["Из запроса","Покупатели / арендаторы","Продавцы / арендодатели"],
+        side={"Из запроса":None,"Покупатели / арендаторы":"demand","Продавцы / арендодатели":"supply","Информационный поиск":"either"}[
+            st.selectbox("Чью сторону ищем?",["Из запроса","Покупатели / арендаторы","Продавцы / арендодатели","Информационный поиск"],
                          key="fixture_side")]
     endpoint=os.getenv("STUDIO_LOCAL_URL","http://127.0.0.1:1234/v1")
     if semantic:
