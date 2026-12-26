@@ -164,3 +164,17 @@ Exports may contain confidential records. Use them only for the authorized purpo
 **All rights reserved.** Public visibility does not grant permission to use, reproduce, modify, distribute or deploy the original project beyond rights allowed by applicable law or GitHub's terms. See [LICENSE](LICENSE) for the full notice and third-party rights.
 
 For licensing or collaboration, contact [efrom-K](https://github.com/efrom-K). For responsible vulnerability reporting, see [SECURITY.md](SECURITY.md).
+
+## Cross-sector Lead Studio
+In the sidebar, open **Универсальный поиск**. Describe a desired buyer, seller, tenant or owner.
+Try the demo, enter a record manually, or load an authorized UTF-8 CSV/JSONL export:
+required fields `title,text`; optional `url,source`.
+Lexical mode matches word fragments, not intent. Semantic mode returns a verdict, short reason and exact
+quotation checked against the listing. Unsupported answers require manual review. Duplicate text/URLs
+are suppressed within a batch. Select reviewed rows before downloading the CSV.
+
+Set `STUDIO_MODEL` to an installed model ID and `STUDIO_LOCAL_URL` to a loopback endpoint ending in
+`/v1` (default: `http://127.0.0.1:1234/v1`). The server must support JSON Schema structured output.
+An authorized local forwarding endpoint can serve a model on another computer. Limits: 2 MB,
+100 records, 20 unique records per semantic batch. Studio never fetches listing URLs or sends messages.
+Session results stay separate from the legacy warehouse database.

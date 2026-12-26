@@ -23,6 +23,7 @@ import streamlit as st
 
 from leadgen import db
 from leadgen.config import settings
+from leadgen.studio_ui import page_studio
 from leadgen import triage
 from leadgen.llm import LLMUnavailable, LMStudioClient, ensure_model_running
 
@@ -833,6 +834,7 @@ def page_settings():
 
 nav = st.navigation([
     st.Page(page_leads, title="Лиды", icon=":material/inbox:", default=True),
+    st.Page(page_studio, title="Универсальный поиск", icon=":material/search:", url_path="studio"),
     st.Page(page_overview, title="Обзор", icon=":material/insights:", url_path="overview"),
     st.Page(page_run, title="Сбор", icon=":material/radar:", url_path="run"),
     st.Page(page_chats, title="Чаты", icon=":material/forum:", url_path="chats"),
@@ -843,7 +845,7 @@ nav = st.navigation([
 with st.sidebar:
     st.logo("macos/AppIcon.png", size="large")
     st.markdown("### Kennimarket")
-    st.caption("Покупатели складов · Москва и МО")
+    st.caption("Поиск и проверка лидов")
     st.divider()
 
     def status_line(ok: bool, text: str, warn: bool = False) -> None:
