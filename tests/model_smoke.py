@@ -21,14 +21,24 @@ def run(model, endpoint):
         ("Ищем арендаторов торговых помещений","Для нового филиала хотим арендовать 120 м² под магазин.","match"),
         ("Ищем арендаторов торговых помещений","Сдаём своё торговое помещение в центре.","no_match"),
     ]
+    holdout = [
+        ("Покупатели услуг бухгалтерии","Завод ищет подрядчика на бухгалтерское сопровождение.","match"),
+        ("Покупатели услуг бухгалтерии","Окажем бухгалтерские услуги малому бизнесу.","no_match"),
+        ("Find bike sellers in Oxford","Our Oxford shop sells touring bikes.","match"),
+        ("Find bike sellers in Oxford","Our Bristol shop sells touring bikes; only Bristol pickup.","no_match"),
+        ("Ищу покупателя деревянных поддонов","Закупаем новые и б/у деревянные поддоны.","match"),
+        ("Ищу покупателя деревянных поддонов","Закупаем пластиковые канистры с крышками.","no_match"),
+    ]
     n=0
-    for i,(query,body,expected) in enumerate(cases,1):
+    for i,(query,body,expected) in enumerate(cases+holdout,1):
         item=Listing("Record "+str(i),body,"","synthetic",str(i));start=time.monotonic()
         result=rank([item],query,model,endpoint)[0]
+        if i==len(cases)+1:
+            print(f"Development: {n}/{len(cases)}",flush=True); dev=n
         n+=int(result.verdict==expected)
         print(f"{i:02} {expected:8} {result.verdict:9} {time.monotonic()-start:.2f}s", flush=True)
-    print(f"{n}/{len(cases)} expected verdicts on synthetic fixtures only.",flush=True)
-    return n,len(cases)
+    print(f"Fresh examples: {n-dev}/{len(holdout)}. Combined {n}/{len(cases+holdout)}; synthetic only.",flush=True)
+    return n,len(cases+holdout)
 
 if __name__=="__main__":
     run(*sys.argv[1:3])

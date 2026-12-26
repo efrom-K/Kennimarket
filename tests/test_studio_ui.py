@@ -25,3 +25,21 @@ class StudioUITests(unittest.TestCase):
         app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.expander),1)
+
+    def test_local_model_review_path(self):
+        import json
+        with patch("leadgen.studio.HTTPConnection") as http:
+            response=http.return_value.getresponse.return_value
+            response.status=200
+            answer=dict(criteria_fit="yes",target_side="demand",listing_side="demand",reason="Есть спрос",evidence="Ищем компрессор")
+            response.read.return_value=json.dumps({"choices":[{"message":{"content":json.dumps(answer)}}]}).encode()
+            app=AppTest.from_string("from leadgen.studio_ui import page_studio\npage_studio()").run()
+            app.radio[0].set_value("Вручную").run()
+            app.text_input[0].set_value("Тендер")
+            app.text_area[0].set_value("Ищем компрессор")
+            app.radio[1].set_value("Локальная модель").run()
+            app.selectbox[0].set_value("Покупатели / арендаторы")
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state["studio_results"][0][0].verdict,"match")
+            self.assertEqual(http.return_value.request.call_count,1)

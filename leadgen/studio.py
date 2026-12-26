@@ -27,6 +27,26 @@ For 'find coffee buyers', both 'we buy coffee' and 'we sell coffee' yield criter
 'we buy tea' yields no. Never infer ownership from a broker listing. Missing key facts = unknown.
 Return the required JSON fields, a short reason about these other requirements in the query language,
 and one exact contiguous supporting quote from the listing. Do not invent evidence."""
+# Contrastive examples teach the difference between the requested actor and a counterparty.
+EXAMPLES = [
+    ("Нужны покупатели цемента", "Завод закупит цемент", "demand", "demand", "yes", "Материал: цемент."),
+    ("Нужны покупатели цемента", "Продаю цемент оптом", "demand", "supply", "yes", "Материал: цемент."),
+    ("Нужны покупатели цемента", "Предприятие закупит песок", "demand", "demand", "no", "Материал: песок."),
+    ("Find owners leasing offices", "I am an agent listing an office for a client", "supply", "supply", "no", "The author is an agent, not the owner."),
+    ("Find prospective tenants", "Our team needs to rent a cafe space", "demand", "demand", "yes", "The team seeks a space."),
+]
+
+def _messages(task, body):
+    messages = [{"role":"system","content":SYSTEM}]
+    def request(q, text):
+        return {"role":"user","content":json.dumps({"task":q, "listing":text}, ensure_ascii=False)}
+    for q, text, target, listing, fit, reason in EXAMPLES:
+        messages.append(request(q, text))
+        result = dict(target_side=target, listing_side=listing, criteria_fit=fit, reason=reason, evidence=text)
+        messages.append({"role":"assistant","content":json.dumps(result,ensure_ascii=False)})
+    messages.append(request(task, body))
+    return messages
+
 @dataclass(frozen=True)
 class Listing:
     title: str
@@ -127,8 +147,7 @@ def _local_completion(task, item, model, base_url):
     conn = HTTPConnection(u.hostname, u.port or 80, timeout=40)
     payload = {"model":model, "temperature":0, "max_tokens":900,
                "reasoning_effort":"none", "chat_template_kwargs":{"enable_thinking":False},
-               "messages":[{"role":"system","content":SYSTEM},{"role":"user","content":json.dumps(
-                   {"task":task,"listing":item.content},ensure_ascii=False)}],
+               "messages":_messages(task,item.content),
                "response_format":{"type":"json_schema","json_schema":{"name":"lead_match","strict":True,
                    "schema":{"type":"object","properties":{
                        "target_side":{"type":"string","enum":list(SIDES)},
@@ -156,6 +175,22 @@ def _local_completion(task, item, model, base_url):
         conn.close()
 
 
+def _check_owner_request(task, result):
+    """For an explicit owner search, a broker's post is not evidence of ownership."""
+    if result.verdict != "match" or not re.search(r"\b(собственник\w*|owners?)\b", task, re.I):
+        return result
+    body = result.item.content
+    intermediary = re.search(r"\b(я (?:брокер|агент|посредник)|представляю собственника|"
+                             r"не (?:являюсь )?собственник\w*|I am (?:an? )?(?:broker|agent)|on behalf of the owner)\b",body,re.I)
+    if intermediary:
+        return Result(result.item,"no_match","В записи прямо указано посредничество или отсутствие права собственности.",intermediary.group())
+    evidence = re.search(r"\b(я собственник|мы собственники|от собственника|"
+                         r"I (?:am the owner|own)|we (?:own|are the owners))\b",body,re.I)
+    if not evidence:
+        return Result(result.item,"uncertain","Нужна ручная проверка: собственник явно не назван.",result.evidence)
+    return result
+
+
 def rank(items, task, model=None, base_url="http://127.0.0.1:1234/v1", completion=None, side=None):
     task = task.strip()
     if not task or len(task) > 1200:
@@ -166,7 +201,7 @@ def rank(items, task, model=None, base_url="http://127.0.0.1:1234/v1", completio
     terms = [t for t in re.findall(r"[^\W_]+", task.casefold()) if len(t) > 2]
     for item in items:
         if model:
-            out.append(decide(item, (completion or _local_completion)(task,item,model,base_url), side))
+            out.append(_check_owner_request(task, decide(item, (completion or _local_completion)(task,item,model,base_url), side)))
         else:
             # Search mode is explicitly lexical: not a classifier, no inferred role.
             hits = [t for t in terms if t in item.content.casefold()]

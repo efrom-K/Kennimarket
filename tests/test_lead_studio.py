@@ -78,6 +78,13 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(decide(item,answer).verdict,"no_match")
         self.assertEqual(decide(item,dict(answer,listing_side="unknown")).verdict,"uncertain")
         self.assertEqual(decide(item,dict(answer,target_side="supply"),side="demand").verdict,"no_match")
+    def test_owner_requires_explicit_evidence(self):
+        def mock(task,item,model,base):
+            return dict(criteria_fit="yes",target_side="supply",listing_side="supply",reason="Предложение",evidence=item.text)
+        for text,expected in [("Я брокер, представляю собственника","no_match"),("Сдаю офис","uncertain"),
+                              ("Я собственник, сдаю офис","match")]:
+            result=rank(records(dict(title="Офис",text=text))[0],"Найти собственников","qwen",completion=mock)
+            self.assertEqual(result[0].verdict,expected)
     def test_bad_criteria(self):
         with self.assertRaises(ValueError): rank([],"   ")
 

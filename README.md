@@ -178,3 +178,10 @@ Set `STUDIO_MODEL` to an installed model ID and `STUDIO_LOCAL_URL` to a loopback
 An authorized local forwarding endpoint can serve a model on another computer. Limits: 2 MB,
 100 records, 20 unique records per semantic batch. Studio never fetches listing URLs or sends messages.
 Session results stay separate from the legacy warehouse database.
+
+**Validation.** `python -m unittest discover -s tests -v` checks parsing, guarded matching, opt-in export,
+and the Streamlit page. Run `python tests/model_smoke.py MODEL http://127.0.0.1:1234/v1` for the
+optional real-model smoke test. Qwen3.5 9B (Q4_K_M, 4K context, RTX 3060 12 GB) matched the expected
+verdict on 10 development examples and 6 fresh synthetic examples, in 0.96–1.64 seconds per listing
+after loading. This is a pipeline check, not a production accuracy estimate. Real-world validation
+on representative authorized data is still needed. Explicit claims of ownership need human verification.
