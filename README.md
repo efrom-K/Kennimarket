@@ -185,3 +185,12 @@ optional real-model smoke test. Qwen3.5 9B (Q4_K_M, 4K context, RTX 3060 12 GB) 
 verdict on 10 development examples and 6 fresh synthetic examples, in 0.96–1.64 seconds per listing
 after loading. This is a pipeline check, not a production accuracy estimate. Real-world validation
 on representative authorized data is still needed. Explicit claims of ownership need human verification.
+
+### Local training catalog
+The **Учебный каталог** page is a deterministic, synthetic demo with 10 cards across
+property, equipment and services. Try category and word filters, next/previous page,
+open a detail card and manually add it to a shortlist. Then analyze only your shortlist
+with lexical matching or the local model; duplicate records are removed and CSV export
+requires explicit review. Qwen receives text from the chosen cards, not browser controls.
+This demo contains no external links, site integrations, browser drivers or network
+navigation. It is not a scraper.
