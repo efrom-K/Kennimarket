@@ -213,3 +213,33 @@ had evidence excerpts and no false positive matches within this small test.
 Median inference latency was 1.21 s for documentation and 1.15 s for commerce.
 This is a fixed offline relevance test, not a crawler or an estimate of real-world
 search accuracy. URLs are references only; Kennimarket does not retrieve them.
+
+### Rental comparison: structured criteria and costs
+
+Open **Сравнение аренды**. Start with the fictional example or import an authorized
+CSV using the downloadable template. Set city, room count, maximum **base rent**,
+minimum floor area and maximum walking time to metro; long-term rental is required.
+Use `walk_min,walk_max` for explicitly stated walking-time ranges, both equal for a
+single value. `term` is `long_term` or `short_term`; source_kind is `individual`,
+`category`, `manual` or `synthetic`. Enter monetary values in RUB. `fees` are monthly
+mandatory fees, `deposit` and `commission` are monetary amounts, not percentages.
+Leave an unknown field blank; zero means explicitly stated zero. Include an evidence
+summary and optional source link. Do not copy a number from a nearby, unrelated listing.
+
+Known violations are rejected, unknown criteria are sent for review, and category links
+cannot establish an individual listing. Matches mean supplied conditions meet the hard
+filters, not verified market availability. The preference score reports a range from
+known values to a bounded optimistic value for missing fields: 30 for zero commission,
+25 for monthly cost, 15 for move-in cost, 15 for area and 15 for walking time. Monthly
+cost = base rent + mandatory fees; move-in = monthly cost + deposit + commission.
+Unknown components do not become zero. Groups are sorted match/review/rejected, then
+by known points; overlapping ranges do not establish which property is objectively best.
+Only explicitly reviewed rows are exported.
+
+**Validation (Dec 26, 2026):** 37 automated tests passed; the actual Streamlit route
+was checked in a local Chromium browser. On 7 fixed public search-result summaries
+supplied manually (one individual listing reference, six category references),
+deterministic comparison yielded 1 match, 3 review and 3 rejected. The separate
+local-Qwen text classifier abstained on all seven, illustrating why numeric constraints
+are checked in code. The underlying site was not visited by the application, availability
+and missing conditions were not verified, and these real-world records are not in the repo.

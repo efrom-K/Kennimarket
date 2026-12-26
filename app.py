@@ -25,6 +25,7 @@ from leadgen import db
 from leadgen.config import settings
 from leadgen.studio_ui import page_studio
 from leadgen.fixture_ui import page_fixture
+from leadgen.rental_ui import page_rentals
 from leadgen import triage
 from leadgen.llm import LLMUnavailable, LMStudioClient, ensure_model_running
 
@@ -837,6 +838,7 @@ nav = st.navigation([
     st.Page(page_leads, title="Лиды", icon=":material/inbox:", default=True),
     st.Page(page_studio, title="Универсальный поиск", icon=":material/search:", url_path="studio"),
     st.Page(page_fixture, title="Учебный каталог", icon=":material/school:", url_path="fixture"),
+    st.Page(page_rentals, title="Сравнение аренды", icon=":material/apartment:", url_path="rentals"),
     st.Page(page_overview, title="Обзор", icon=":material/insights:", url_path="overview"),
     st.Page(page_run, title="Сбор", icon=":material/radar:", url_path="run"),
     st.Page(page_chats, title="Чаты", icon=":material/forum:", url_path="chats"),
